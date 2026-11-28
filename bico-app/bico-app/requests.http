@@ -1,0 +1,26 @@
+### Prueba manual de la API (extensión "REST Client" de VS Code o el cliente HTTP de IntelliJ)
+@base = http://localhost:8080
+
+### 1) Salud
+GET {{base}}/actuator/health
+
+### 2) Catálogo público
+GET {{base}}/api/catalogo/tipos
+
+###
+GET {{base}}/api/catalogo/sucursales
+
+### 3) Login (ajusta el correo a uno de tu 02_dml_datos.sql)
+# @name login
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{ "correo": "sofia.martinez@correo.mx", "password": "Bico2026!" }
+
+### 4) Cotización (necesita token de CLIENTE). idTipo: usa un id real de tipo_bicicleta
+@token = {{login.response.body.token}}
+GET {{base}}/api/reservas/cotizacion?idTipo=1&inicio=2026-11-25T10:00:00&fin=2026-11-25T13:40:00&cantidad=2
+Authorization: Bearer {{token}}
+
+### 5) Un endpoint pendiente debe responder 501 con el ticket
+GET {{base}}/api/disponibilidad

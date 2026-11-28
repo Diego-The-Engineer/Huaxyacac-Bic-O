@@ -1,0 +1,31 @@
+server:
+  port: ${PORT:8080}            
+  shutdown: graceful
+
+spring:
+  application:
+    name: bico-api
+  datasource:
+    url: ${DB_URL:jdbc:oracle:thin:@//localhost:1521/FREEPDB1}
+    username: ${DB_USER:BICI_APP}      
+    password: ${DB_PASSWORD}          
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: 1
+      connection-init-sql: "BEGIN EXECUTE IMMEDIATE 'ALTER SESSION SET CURRENT_SCHEMA = ${DB_SCHEMA:BICI_OWNER}'; EXECUTE IMMEDIATE 'ALTER SESSION SET TIME_ZONE = ''America/Mexico_City'''; END;"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}              # mínimo 32 caracteres
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+  dev:
+    reset-passwords: ${DEV_RESET_PASSWORDS:false}
+    demo-password: ${DEV_DEMO_PASSWORD:Bici2026!}

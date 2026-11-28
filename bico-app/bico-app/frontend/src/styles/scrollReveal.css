@@ -1,0 +1,151 @@
+/* =====================================================================
+   Huaxyacac Bic-O · Scroll Reveal, Hero Proporcionado, 4 Pilares y Resumen
+   ===================================================================== */
+
+.reveal-item {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+.reveal-item.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-item,
+  .reveal-item.is-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Hero a dos columnas en escritorio y proporción controlada de la ilustración */
+.hero .inner {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr) !important;
+  align-items: center !important;
+  gap: 2rem !important;
+  padding-block: 2.5rem !important;
+}
+
+.hero .inner > div {
+  min-width: 0;
+}
+
+.hero .inner svg {
+  display: block;
+  width: 100%;
+  max-width: 380px;
+  max-height: 290px;
+  height: auto;
+  margin-inline: auto;
+}
+
+@media (max-width: 860px) {
+  .hero .inner {
+    grid-template-columns: 1fr !important;
+    gap: 1.5rem !important;
+    padding-block: 2rem !important;
+  }
+
+  .hero .inner svg {
+    max-width: 280px;
+    max-height: 220px;
+  }
+}
+
+/* 4 Pilares en fila en escritorio */
+.grid.pilares-4 {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 1.25rem !important;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .grid.pilares-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .grid.pilares-4 {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.feature .icono svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* Sección de resumen rápido de pestañas */
+.resumen-pestanas {
+  background: var(--crema);
+  border-top: 1px solid var(--linea);
+  border-bottom: 1px solid var(--linea);
+}
+
+.resumen-pestanas .grid.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+.resumen-pestanas .card.reveal-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  background: #fff;
+  border: 1px solid var(--linea);
+  border-top: 5px solid var(--ocre);
+  border-radius: var(--radio);
+  padding: 1.25rem;
+  box-shadow: var(--sombra);
+}
+
+.resumen-pestanas-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.resumen-pestanas-icono {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--agave-100);
+  color: var(--agave-700);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.resumen-pestanas-icono svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.resumen-pestanas .card h3 {
+  margin: 0 0 0.35rem;
+}
+
+.resumen-pestanas .card p {
+  margin: 0;
+  color: var(--tinta-suave);
+  font-size: 0.94rem;
+}
+
+.resumen-pestanas .accion-ruta {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--linea);
+}

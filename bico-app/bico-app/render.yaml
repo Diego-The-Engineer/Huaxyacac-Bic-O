@@ -1,0 +1,24 @@
+# Plan B (JR-20, opcional): API en Render. El frontend va en Vercel (ver frontend/vercel.json).
+# SENIOR-NOTE: Render no ofrece Oracle. Necesitas una BD alcanzable desde internet (p. ej. Autonomous Database Always Free en OCI).
+# Lee docs/DESPLIEGUE.md antes de tocar esto.
+services:
+  - type: web
+    name: bico-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        value: BICI_APP
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SCHEMA
+        value: BICI_OWNER
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false

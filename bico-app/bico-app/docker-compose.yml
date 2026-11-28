@@ -1,0 +1,33 @@
+# Plan A (recomendado para la entrega): todo local con un comando.
+#   docker compose up --build                 -> backend + web (nginx), usando tu Oracle Free que ya corre en Docker
+#   docker compose --profile db up --build    -> además levanta un Oracle Free nuevo (tendrás que correr tus 6 scripts en él)
+services:
+  db:
+    profiles: ["db"]
+    image: container-registry.oracle.com/database/free:latest
+    environment:
+      ORACLE_PWD: ${ORACLE_PWD}
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      PORT: 8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # en Linux; en Docker Desktop (Windows/Mac) ya existe
+    ports:
+      - "8080:8080"
+
+  web:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "8081:80"
+
+volumes:
+  oracle_data:

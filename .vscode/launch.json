@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "BicoApplication",
+      "request": "launch",
+      "mainClass": "mx.huaxyacac.bico.BicoApplication",
+      "projectName": "bico-api",
+      "envFile": "${workspaceFolder}/bico-app/bico-app/.env"
+    }
+  ]
+}
