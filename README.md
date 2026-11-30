@@ -2,11 +2,15 @@ Huaxyacac Bic-O — Sistema de Reservas de Bicicletas en Oaxaca
 
 Movilidad · Raíz · Cultura
 
-Portal web y base de datos en Oracle para la gestión integral de reservas, renta, inventario, revisiones mecánicas, taller y administración de bicicletas en Oaxaca.
+Portal web full-stack y base de datos en Oracle Cloud para la gestión integral de reservas, renta, inventario, revisiones mecánicas, taller y administración de bicicletas en Oaxaca.
+
+Aplicación en producción (Vercel): https://huaxyacac-bic-o.vercel.app
+
+API REST en producción (Render): https://huaxyacac-bic-o.onrender.com
 
 1. Descripción del proyecto
 
-Huaxyacac Bic-O es un sistema full-stack diseñado para resolver la operación de renta de bicicletas en Oaxaca de Juárez y la región de la Costa. Permite a visitantes y clientes consultar el catálogo con tarifas y disponibilidad real, cotizar en línea considerando temporadas altas, confirmar reservas con anticipo simulado y dar seguimiento a sus folios. Para el personal de mostrador, taller y administración, centraliza entregas, devoluciones con checklist mecánico, órdenes de mantenimiento, reportes operativos y catálogos.
+Huaxyacac Bic-O es un sistema full-stack diseñado para resolver la operación de renta de bicicletas en Oaxaca de Juárez (Valles Centrales) y la región de la Costa. Permite a visitantes y clientes consultar el catálogo con tarifas y disponibilidad real, cotizar en línea considerando temporadas altas, confirmar reservas con anticipo simulado del 30 % y dar seguimiento a sus folios. Para el personal de mostrador, taller y administración, centraliza entregas, devoluciones con checklist mecánico, órdenes de mantenimiento, reportes operativos y catálogos.
 
 Identidad visual
 
@@ -34,19 +38,19 @@ Tecnologías
 
 Base de datos
 
-Oracle Database 19c+ (PDB, AL32UTF8, America/Mexico_City, PL/SQL: vistas, funciones, procedimientos y triggers)
+Oracle Autonomous Database / Oracle Database 19c+ (AL32UTF8, America/Mexico_City, esquemas BICI_OWNER y BICI_APP, PL/SQL: vistas, funciones, procedimientos y triggers)
 
 Backend
 
-Java 17+, Spring Boot 3, Spring Security (JWT + BCrypt), Spring JDBC (JdbcTemplate), Bean Validation, OJDBC
+Java 17+, Spring Boot 3, Spring Security (JWT + BCrypt), Spring JDBC (JdbcTemplate), HikariCP, Bean Validation, OJDBC (TLS/TCPS sin Wallet)
 
 Frontend
 
 React 18, Vite, React Router DOM, TanStack React Query, CSS personalizado responsivo
 
-Despliegue / Contenedores
+Despliegue / Nube
 
-Docker, Docker Compose, Nginx, Render (render.yaml), Vercel (vercel.json)
+Oracle Cloud Infrastructure (OCI), Render (render.yaml), Vercel (vercel.json), Docker & Docker Compose
 
 3. Estructura del repositorio
 
@@ -60,7 +64,7 @@ bico-app/
 │   │   ├── db/               # Contexto de sesión Oracle (DbContext)
 │   │   ├── operacion/        # Administración, Regiones, Mostrador, Taller y Reportes
 │   │   ├── reservas/         # Disponibilidad, cotización y ciclo de vida de reservas
-│   │   └── security/         # Configuración JWT, filtros y roles
+│   │   └── security/         # Configuración JWT, CORS, filtros y roles
 │   ├── src/main/resources/application.yml
 │   ├── Dockerfile
 │   └── pom.xml
@@ -75,10 +79,11 @@ bico-app/
 │   │   └── styles/           # theme.css y scrollReveal.css
 │   ├── Dockerfile
 │   ├── nginx.conf
+│   ├── vercel.json
 │   └── vite.config.js
 ├── docs/
 │   ├── ARQUITECTURA.md       # Documentación técnica de arquitectura y módulos
-│   └── DESPLIEGUE.md         # Guía de despliegue
+│   └── DESPLIEGUE.md         # Guía de despliegue en OCI, Render, Vercel y Docker
 ├── docker-compose.yml
 ├── .env.example
 ├── render.yaml
@@ -124,23 +129,31 @@ Pago simulado de anticipo del 30 % (PagoAnticipo.jsx / PagoSimulado.jsx) y gesti
 
 Mostrador y Taller
 
-Mostrador (Mostrador.jsx): agenda diaria, entrega con validación de identidad, cobro de saldo y depósito, checklist mecánico de entrega/devolución, cálculo de retrasos (RN-12), daños y actualización automática de sucursal (RN-16).
+Mostrador (Mostrador.jsx): agenda diaria, entrega con validación de identidad, cobro de saldo (70 %) y depósito, checklist mecánico de entrega/devolución, cálculo de retrasos (RN-12), daños y actualización automática de sucursal (RN-16).
 
 Taller (Taller.jsx): gestión de unidades enviadas automáticamente a mantenimiento tras falla en checklist (RN-14), órdenes de trabajo y retorno a estado Disponible.
 
 Panel de Administración y Reportes
 
-16a · Bicicletas (AdminBicicletas.jsx): CRUD completo de flotilla, especificaciones eléctricas, gestión de fotografías (URL o archivo) y cambio de estado con historial.
+Bicicletas (AdminBicicletas.jsx): CRUD completo de flotilla, especificaciones eléctricas, gestión de fotografías (URL o archivo) y cambio de estado con historial (TRG_BICICLETA_HISTORIAL).
 
-16b · Tarifas (AdminTarifas.jsx): registro de nuevas tarifas conservando el historial sin sobrescribir rentas previas (RN-17).
+Tarifas (AdminTarifas.jsx): registro de nuevas tarifas conservando el historial sin sobrescribir rentas previas (RN-17).
 
-16c · Temporadas, Tipos y Sucursales (AdminCatalogos.jsx): administración de temporadas altas, categorías de bicicleta, sucursales y horarios.
+Temporadas, Tipos y Sucursales (AdminCatalogos.jsx): administración de temporadas altas, categorías de bicicleta, sucursales y horarios.
 
-16d · Usuarios y Empleados (AdminUsuarios.jsx): alta de empleados asignados a sucursal y bloqueo/activación de cuentas.
+Usuarios y Empleados (AdminUsuarios.jsx): alta de empleados asignados a sucursal y bloqueo/activación de cuentas.
 
-16e · Regiones (AdminRegiones.jsx): CRUD completo de regiones de Oaxaca (/api/admin/regiones), conteo de sucursales por región y validación de integridad antes de eliminar.
+Regiones (AdminRegiones.jsx): CRUD completo de regiones de Oaxaca (/api/admin/regiones), conteo de sucursales por región y validación de integridad antes de eliminar.
 
 Reportes (Reportes.jsx): métricas de ingresos, ocupación, fallas, costos de mantenimiento y alerta de unidades con más de 15 días sin revisión periódica (RN-15).
+
+Módulo de Despliegue e Integración en la Nube
+
+Base de datos en Oracle Cloud Infrastructure (OCI): instancia Autonomous Database (mx-queretaro-1) con aislamiento de privilegios entre BICI_OWNER (esquema propietario de 28 tablas 3FN, secuencias IDENTITY, vistas, paquetes PL/SQL y triggers) y BICI_APP (usuario exclusivo de la API), con zona horaria America/Mexico_City y validaciones temporales basadas en CURRENT_DATE.
+
+API en Render: contenedor Spring Boot conectado a OCI mediante JDBC Thin sobre tcps (TLS sin Wallet), pool HikariCP y control de orígenes cruzados (CORS_ORIGINS).
+
+Frontend en Vercel: despliegue continuo de la SPA en React + Vite con enrutamiento client-side (vercel.json) y enlace al backend mediante VITE_API_URL / VITE_API_BASE_URL.
 
 5. Reglas de negocio cubiertas (RN-01 a RN-17)
 
@@ -178,7 +191,7 @@ Incremento porcentual automático cuando la fecha de inicio cae en temporada alt
 
 RN-08
 
-Anticipo del 30 % para confirmar; saldo del 70 % al recoger.
+Anticipo del 30 % para confirmar en línea; saldo del 70 % al recoger en sucursal.
 
 RN-09
 
@@ -325,11 +338,11 @@ UPDATE bicicleta
 COMMIT;
 
 
-7. Instalación y ejecución local
+7. Instalación, ejecución local y variables en la nube
 
 Requisitos previos
 
-Oracle Database 19c+ (con esquema BICI_OWNER y usuario de aplicación BICI_APP configurados).
+Oracle Autonomous Database (OCI) o Oracle Database 19c+ (con esquema BICI_OWNER y usuario de aplicación BICI_APP configurados en zona horaria America/Mexico_City).
 
 Java 17+ y Maven 3.9+.
 
@@ -337,7 +350,23 @@ Node.js 18+ y npm.
 
 1. Variables de entorno
 
-Copia .env.example a .env y ajusta la cadena de conexión a tu PDB de Oracle (host, puerto, servicio), las credenciales de BICI_APP y la clave JWT.
+Copia .env.example a .env para desarrollo local, o configúralas directamente en los paneles de Render (backend) y Vercel (frontend):
+
+Backend (Render):
+
+DB_URL: cadena JDBC Thin TLS hacia Oracle Autonomous Database (jdbc:oracle:thin:@(description=...)).
+
+DB_USERNAME / DB_USER: BICI_APP
+
+DB_PASSWORD: contraseña del usuario BICI_APP en OCI.
+
+CORS_ORIGINS: orígenes permitidos separados por coma sin espacios (ej. https://huaxyacac-bic-o.vercel.app,http://localhost:5173).
+
+JWT_SECRET: clave secreta de firma de tokens JWT.
+
+Frontend (Vercel):
+
+VITE_API_URL / VITE_API_BASE_URL: URL base del backend en Render (https://huaxyacac-bic-o.onrender.com).
 
 2. Backend (Spring Boot)
 
@@ -349,7 +378,7 @@ La API queda disponible por defecto en http://localhost:8080/api.
 
 3. Frontend (React + Vite)
 
-cd /bico-app/bico-app/frontend
+cd frontend
 npm install
 npm run dev
 
@@ -363,6 +392,6 @@ docker compose up --build
 
 8. Documentación complementaria
 
-docs/ARQUITECTURA.md: arquitectura por capas, mapa de paquetes del backend, estructura del frontend, contratos de API y flujo de datos con Oracle.
+docs/ARQUITECTURA.md: arquitectura por capas, mapa de paquetes del backend, estructura del frontend, seguridad en OCI y ciclo de vida de reservas.
 
-docs/DESPLIEGUE.md: instrucciones de despliegue en contenedores y nube.
+docs/DESPLIEGUE.md: instrucciones detalladas de despliegue en Oracle Cloud Infrastructure (OCI), Render, Vercel y contenedores.

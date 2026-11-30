@@ -1,37 +1,46 @@
 Arquitectura del Proyecto — Huaxyacac Bic-O
 
-Este documento describe la arquitectura técnica de Huaxyacac Bic-O, detallando la organización por capas, los módulos implementados en el backend (Spring Boot), el frontend (React + Vite), el acceso a datos en Oracle Database y las decisiones de diseño aplicadas.
+Este documento describe la arquitectura técnica de Huaxyacac Bic-O, detallando la organización por capas, los módulos implementados en el backend (Spring Boot), el frontend (React + Vite), el acceso a datos en Oracle Autonomous Database (OCI) y la topología de despliegue en la nube.
 
 1. Visión general de la arquitectura
 
-El sistema sigue una arquitectura cliente-servidor desacoplada en tres capas con comunicación REST/JSON y autenticación stateless mediante JWT:
+El sistema sigue una arquitectura cliente-servidor desacoplada en tres capas con comunicación REST/JSON sobre HTTPS y autenticación stateless mediante JWT:
 
 +-------------------------------------------------------------------+
 |                     CAPA DE PRESENTACIÓN (SPA)                    |
-|            React 18 + Vite + React Router + React Query           |
+|        React 18 + Vite + React Router + React Query (Vercel)      |
 |   Público · Cliente · Mostrador · Taller · Admin · Reportes       |
 +---------------------------------+---------------------------------+
                                   | HTTPS / REST (JSON + Bearer JWT)
                                   v
 +-------------------------------------------------------------------+
 |                   CAPA DE APLICACIÓN (API REST)                   |
-|                 Spring Boot 3 + Spring Security                   |
+|             Spring Boot 3 + Spring Security (Render)              |
 |   Controllers -> Services (@Transactional) -> Repositories        |
 |   DbContext (contexto de usuario Oracle) · GlobalExceptionHandler |
 +---------------------------------+---------------------------------+
-                                  | JDBC (OJDBC + Bind Variables)
+                                  | JDBC TLS / TCPS sin Wallet (OJDBC)
                                   v
 +-------------------------------------------------------------------+
-|                      CAPA DE DATOS (ORACLE)                       |
-|       Oracle Database 19c+ (PDB · AL32UTF8 · BICI_APP)            |
+|                      CAPA DE DATOS (ORACLE OCI)                   |
+|    Oracle Autonomous Database (AL32UTF8 · America/Mexico_City)    |
+|   Esquemas: BICI_OWNER (objetos) / BICI_APP (mínimo privilegio)   |
 |   Tablas 3FN · Vistas · fn_calcular_costo · sp_crear_reserva      |
 |   sp_cambiar_estado_bicicleta · sp_cambiar_tarifa · Triggers      |
 +-------------------------------------------------------------------+
 
 
+Entorno de producción desplegado
+
+Frontend (Vercel): https://huaxyacac-bic-o.vercel.app (consumiendo la API mediante VITE_API_URL / VITE_API_BASE_URL).
+
+Backend (Render): https://huaxyacac-bic-o.onrender.com (servicio contenedorizado con pool HikariCP y control de orígenes mediante CORS_ORIGINS).
+
+Base de datos (OCI): Oracle Autonomous Database en región mx-queretaro-1, con zona horaria configurada en America/Mexico_City y conexión cifrada TCPS (TLS sin Wallet).
+
 2. Arquitectura del Backend (backend/)
 
-El backend está organizado por dominio funcional bajo mx.huaxyacac.bico, aplicando el patrón Controller -> Service -> Repository con JdbcTemplate y consultas parametrizadas para prevenir inyección SQL.
+El backend está organizado por dominio funcional bajo mx.huaxyacac.bico, aplicando el patrón Controller -> Service -> Repository con JdbcTemplate y consultas parametrizadas (bind variables) para prevenir inyección SQL.
 
 2.1 Mapa de paquetes y responsabilidades
 
@@ -57,7 +66,7 @@ reservas
 
 DisponibilidadController/Service/Repository, ReservaController/Service/Repository, ReservaDtos
 
-Búsqueda de unidades disponibles sin traslape (RN-02, RN-03), cotización con fn_calcular_costo (RN-06, RN-07), creación con sp_crear_reserva, pagos simulados y cancelación (RN-10).
+Búsqueda de unidades disponibles sin traslape (RN-02, RN-03), cotización con fn_calcular_costo (RN-06, RN-07), creación con sp_crear_reserva, pagos simulados de anticipo del 30 % (RN-08) y cancelación (RN-10).
 
 operacion
 
@@ -69,7 +78,7 @@ security
 
 SecurityConfig, JwtAuthFilter, JwtService, UserPrincipal, Roles
 
-Autenticación stateless con JWT, cifrado BCrypt y autorización por rol (CLIENTE, EMPLEADO, ADMIN) con @PreAuthorize.
+Autenticación stateless con JWT, cifrado BCrypt, configuración CORS dinámica (CORS_ORIGINS) y autorización por rol (CLIENTE, EMPLEADO, ADMIN) con @PreAuthorize.
 
 db
 
@@ -87,19 +96,19 @@ config
 
 AppProperties, DevPasswordSeeder
 
-Carga de propiedades de aplicación y sembrado de contraseñas hasheadas en desarrollo.
+Carga de propiedades de aplicación y sembrado condicional de contraseñas hasheadas en desarrollo.
 
 2.2 Módulo de Administración y CRUD de Regiones
 
-AdminRepository.java: centraliza el acceso JDBC para los módulos 16a–16d:
+AdminRepository.java: centraliza el acceso JDBC para los módulos administrativos:
 
-16a Bicicletas: listado con joins a tipo, sucursal, estado y tabla bicicleta_electrica, inserción con GeneratedKeyHolder, actualización, MERGE para datos eléctricos y llamada al procedimiento sp_cambiar_estado_bicicleta.
+Bicicletas: listado con joins a tipo, sucursal, estado y tabla bicicleta_electrica, inserción con GeneratedKeyHolder, actualización, MERGE para datos eléctricos y llamada al procedimiento sp_cambiar_estado_bicicleta.
 
-16b Tarifas: consulta del historial completo y llamada a sp_cambiar_tarifa para cerrar la vigencia anterior sin sobrescribir datos históricos (RN-17).
+Tarifas: consulta del historial completo y llamada a sp_cambiar_tarifa para cerrar la vigencia anterior sin sobrescribir datos históricos (RN-17).
 
-16c Catálogos: CRUD de temporada, tipo_bicicleta, sucursal y MERGE de horario por sucursal y día.
+Catálogos: CRUD de temporada, tipo_bicicleta, sucursal y MERGE de horario por sucursal y día.
 
-16d Usuarios: listado de usuarios con sucursal asignada, alta transaccional de empleados (usuario + empleado) y cambio de estado_cuenta.
+Usuarios: listado de usuarios con sucursal asignada, alta transaccional de empleados (usuario + empleado) y cambio de estado_cuenta.
 
 AdminRegionRepository.java y AdminRegionController.java:
 
@@ -139,7 +148,7 @@ El frontend es una Single Page Application construida con React + Vite, estructu
 
 src/api/:
 
-client.js: instancia http con prefijo base /api, inyección automática del token JWT en encabezados Authorization y manejo uniforme de errores.
+client.js: instancia http configurada con la URL base del backend en producción (VITE_API_URL / VITE_API_BASE_URL en Vercel) o proxy /api en desarrollo, inyección automática del token JWT en encabezados Authorization y manejo uniforme de errores.
 
 endpoints.js: catálogo centralizado de llamadas (api.tipos, api.sucursales, api.temporadas, api.adminRegiones, api.adminCrearRegion, api.adminActualizarRegion, api.adminEliminarRegion, etc.) usando http.get, http.post, http.put y http.delete sobre rutas relativas sin duplicar el prefijo /api.
 
@@ -177,17 +186,19 @@ scrollReveal.css: reglas de transición de scroll, hero a dos columnas, grilla d
 
 Se utiliza TanStack React Query para cacheo, sincronización e invalidación automática entre vistas. Por ejemplo, al crear, editar o eliminar una región en AdminRegiones.jsx, se invalidan simultáneamente las claves ['admin-regiones'], ['admin-catalogos'] y ['sucursales'] para mantener consistentes el panel de administración y la vista pública de sucursales.
 
-4. Seguridad y control de acceso
+4. Seguridad, zonas horarias y control de acceso
 
-Principio de mínimo privilegio en BD: el backend se conecta exclusivamente con el usuario BICI_APP (permisos limitados sobre tablas, vistas y ejecución de rutinas PL/SQL), nunca con BICI_OWNER, SYSTEM ni SYS.
+Separación de esquemas y mínimo privilegio en OCI:
 
-Autenticación y contraseñas: hashing con BCrypt y emisión de tokens JWT firmados por JwtService.
+BICI_OWNER: propietario de las 28 tablas, secuencias IDENTITY, índices, vistas, paquetes/rutinas PL/SQL y triggers (TRG_BICICLETA_HISTORIAL, TRG_DETALLE_REV_FALLA).
 
-Protección de rutas en ambos extremos:
+BICI_APP: usuario exclusivo de conexión del backend con permisos restringidos (SELECT, INSERT, UPDATE, DELETE y EXECUTE) otorgados explícitamente sobre los objetos de BICI_OWNER, sin privilegios de administración ni acceso directo como ADMIN.
 
-Backend: @PreAuthorize y configuración en SecurityConfig.
+Consistencia temporal (America/Mexico_City): las validaciones de fechas y restricciones CHECK en Oracle utilizan CURRENT_DATE alineado a la zona horaria de México (America/Mexico_City) en lugar de SYSDATE (UTC del servidor en la nube), evitando desfases de horario al crear o validar reservas.
 
-Frontend: rutas protegidas por rol y renderizado condicional de acciones (como la banda inferior de Home.jsx y el menú principal).
+Transporte cifrado (TLS): la conexión entre Render y Oracle Autonomous Database utiliza JDBC Thin sobre tcps (TLS sin necesidad de Wallet físico en el contenedor) y validación de identidad del servidor (ssl_server_dn_match=yes).
+
+Autenticación y CORS: hashing de contraseñas con BCrypt, tokens JWT firmados por JwtService, autorización mediante @PreAuthorize y lista blanca de orígenes cruzados configurable vía CORS_ORIGINS.
 
 Consultas parametrizadas: todas las sentencias SQL en repositorios utilizan marcadores ? (bind variables).
 
@@ -197,12 +208,12 @@ Consulta y disponibilidad: el cliente consulta /api/catalogo/tipos, /api/catalog
 
 Cotización: el backend invoca fn_calcular_costo en Oracle aplicando RN-06 y RN-07.
 
-Creación: ReservaService fija el contexto en DbContext e invoca sp_crear_reserva, validando RN-01 a RN-05 y retornando el folio generado.
+Creación: ReservaService fija el contexto en DbContext e invoca sp_crear_reserva, validando RN-01 a RN-05 y retornando el folio generado (ej. R-2026-0100).
 
-Confirmación: se registra el pago simulado del 30 % de anticipo (RN-08).
+Confirmación: se registra el pago simulado del 30 % de anticipo (RN-08), dejando el 70 % restante y el depósito en garantía para cobro en sucursal.
 
 Entrega en mostrador: el empleado cobra saldo y depósito (RN-09) y registra el checklist de entrega (RN-13); las bicicletas pasan a En renta.
 
-Devolución y cierre: se registra el checklist de devolución; si hay retraso se calcula el recargo (RN-12); si hay falla, el trigger cambia la unidad a En mantenimiento (RN-14); si cambia de sucursal, se actualiza su ubicación (RN-16).
+Devolución y cierre: se registra el checklist de devolución; si hay retraso se calcula el recargo (RN-12); si hay falla, el trigger TRG_DETALLE_REV_FALLA cambia la unidad a En mantenimiento (RN-14); si cambia de sucursal, se actualiza su ubicación (RN-16).
 
 Taller y reportes: el cierre de la orden de mantenimiento devuelve la bicicleta a Disponible, y el tablero de administración refleja ingresos y alertas de revisión periódica (RN-15).
